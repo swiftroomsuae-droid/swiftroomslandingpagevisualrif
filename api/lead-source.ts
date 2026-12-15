@@ -150,13 +150,22 @@ export default async function handler(request: Request): Promise<Response> {
         locationId,
         phone: phone || undefined,
         email: email || undefined,
-        tags: ['landing-page-lead', ...tags],
+        // No `tags` here: upsert REPLACES the contact's tags, which would wipe
+        // tags the landing-page workflow has just added. They are added below.
         customFields,
       }),
     });
     if (!res.ok) {
       console.error('[LEAD SOURCE] upsert rejected', res.status, await res.text().catch(() => ''));
       return json({ error: 'Delivery failed' }, 502);
+    }
+    const contactId = ((await res.json().catch(() => ({}))) as { contact?: { id?: string } }).contact?.id;
+    if (contactId) {
+      const tagRes = await ghl(token, `/contacts/${contactId}/tags`, {
+        method: 'POST',
+        body: JSON.stringify({ tags: ['landing-page-lead', ...tags] }),
+      });
+      if (!tagRes.ok) console.error('[LEAD SOURCE] tags rejected', tagRes.status, await tagRes.text().catch(() => ''));
     }
     console.log('[LEAD SOURCE]', JSON.stringify({ leadId: lead.leadId, ...source }));
     return json({ ok: true }, 200);
