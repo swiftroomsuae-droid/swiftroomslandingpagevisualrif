@@ -24,6 +24,8 @@ import middleware, { config as middlewareConfig } from '../middleware.ts';
 import lead from '../api/lead.ts';
 import reviews from '../api/reviews.ts';
 import cspReport from '../api/csp-report.ts';
+import leadSource from '../api/lead-source.ts';
+import whatsappClick from '../api/whatsapp-click.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -34,6 +36,8 @@ const API: Record<string, (request: Request) => Promise<Response>> = {
   '/api/lead': lead,
   '/api/reviews': reviews,
   '/api/csp-report': cspReport,
+  '/api/lead-source': leadSource,
+  '/api/whatsapp-click': whatsappClick,
 };
 
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };

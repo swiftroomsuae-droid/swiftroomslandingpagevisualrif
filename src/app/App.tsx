@@ -5,6 +5,10 @@ import { ThankYouPage } from './components/ThankYouPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { getAnimationSettings } from './utils/performance';
 import { isThankYouPath, onRouteChange } from './utils/navigation';
+import { captureAttribution } from './utils/attribution';
+
+// Record where the visitor came from before anything else (see utils/attribution).
+captureAttribution();
 
 // Lazy load performance monitor to reduce initial bundle
 const PerformanceMonitor = lazy(() => import('./components/PerformanceMonitor').then(m => ({ default: m.PerformanceMonitor })));
