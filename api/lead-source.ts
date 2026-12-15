@@ -137,7 +137,9 @@ export default async function handler(request: Request): Promise<Response> {
     const ids = await getFieldIds(token, locationId);
     const customFields = FIELDS.flatMap(([key, name]) => {
       const id = ids.get(name.toLowerCase());
-      return id && lead[key] ? [{ id, field_value: lead[key] }] : [];
+      // Blanks are written too: every field here describes this one lead, so a
+      // returning contact never keeps an older lead's campaign or UTMs.
+      return id ? [{ id, field_value: lead[key] ?? '' }] : [];
     });
     const tags = [source.sourceOfContact, source.nameOfSource]
       .map(tagSlug)
