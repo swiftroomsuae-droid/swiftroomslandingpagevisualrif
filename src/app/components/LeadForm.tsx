@@ -6,6 +6,8 @@ import svgPathsSelection from '../../imports/svg-ws080e5oua';
 import { turnstileEnabled, getTurnstileToken } from '../utils/turnstile';
 import { goToThankYou } from '../utils/navigation';
 import { trackLeadFormSubmit } from '../utils/tracking';
+import { getAttribution } from '../utils/attribution';
+import { classifyLeadSource, makeLeadId } from '../utils/leadSource';
 import { uploadAttachments, MAX_UPLOAD_BYTES } from '../utils/uploadAttachments';
 
 // Country codes for phone number validation
@@ -372,6 +374,10 @@ export function LeadForm({ autoOpen = false, ctaVariant = 'green', listenForOpen
     const [firstName, ...lastNameParts] = trimmedName.split(/\s+/);
     const lastName = lastNameParts.join(' ');
 
+    const attribution = getAttribution();
+    const leadSource = classifyLeadSource(attribution);
+    const leadId = makeLeadId();
+
     const payload = {
       name: trimmedName,
       firstName: firstName || '',
@@ -390,6 +396,13 @@ export function LeadForm({ autoOpen = false, ctaVariant = 'green', listenForOpen
       journeyType,
       source: 'landing-page',
       submittedAt: new Date().toISOString(),
+      // Source tracking — same fields the main site sends to Leads Ops.
+      leadId,
+      leadReceivedVia: 'Landing Page Form',
+      sourceOfContact: leadSource.sourceOfContact,
+      nameOfSource: leadSource.nameOfSource,
+      campaignName: leadSource.campaign,
+      ...attribution,
     };
 
     // Duplicate-submission guard: if this exact enquiry was already sent
@@ -460,6 +473,14 @@ export function LeadForm({ autoOpen = false, ctaVariant = 'green', listenForOpen
       }
       // Remember this enquiry so an accidental resubmit doesn't double-send.
       submittedSignatureRef.current = signature;
+      // Write the source fields onto the Leads Ops contact (the webhook only
+      // stores hand-mapped fields). Fire-and-forget: never blocks the visitor.
+      fetch('/api/lead-source', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: payload.phone, email: payload.email, leadId, ...attribution }),
+        keepalive: true,
+      }).catch(() => {});
       trackLeadFormSubmit();
       setIsFormOpen(false);
       goToThankYou(formData.name);
