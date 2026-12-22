@@ -40,7 +40,14 @@ export type LeadSource = {
 
 const PAID_MEDIUMS = /^(cpc|ppc|paid|paidsocial|paid_social|paid-social|display|cpm|banner|ads?|sem)$/i;
 const SEARCH_ENGINES = /(^|\.)(google|bing|yahoo|duckduckgo|yandex|ecosia|baidu|brave|startpage)\./i;
-const AI_ASSISTANTS = /(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai|you\.com)/i;
+const AI_ASSISTANTS = /(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai|you\.com)$/i;
+// ChatGPT and others tag their links (utm_source=chatgpt.com), so the tag has to
+// be recognised as well as the referrer.
+const AI_SOURCES = /^(chatgpt|openai|perplexity|gemini|copilot|claude)(\.(com|ai))?$|^chat\.openai\.com$/i;
+const WEBMAIL = /^(mail\.google\.com|com\.google\.android\.gm|outlook\.(live|office|office365)\.com|mail\.yahoo\.com)$/i;
+// Meta's {{placement}} macro, e.g. Facebook_Mobile_Feed: only ads can fill it in.
+const META_PLACEMENT = /^(facebook|instagram|messenger|threads|audience_network|an)_\w+$/i;
+const AI_SEARCH = "AI Search (ChatGPT, Gemini etc.)";
 
 const SOCIAL: [RegExp, string][] = [
   [/instagram|^ig$/i, "Instagram"],
@@ -49,8 +56,8 @@ const SOCIAL: [RegExp, string][] = [
   [/youtube|youtu\.be/i, "YouTube"],
   [/tiktok/i, "TikTok"],
   [/pinterest|pin\.it/i, "Pinterest"],
-  [/twitter|^x$|t\.co$|x\.com/i, "X (Twitter)"],
-  [/whatsapp|wa\.me/i, "WhatsApp"],
+  [/twitter|^x$|(^|\.)(t\.co|x\.com)$/i, "X (Twitter)"],
+  [/whatsapp|(^|\.)(wa\.me|wl\.co)$/i, "WhatsApp"],
 ];
 
 function socialName(value: string): string {
@@ -78,7 +85,7 @@ export function classifyLeadSource(a: Attribution, ownHost = "swiftrooms.ae"): L
   const src = (a.utm_source ?? "").trim();
   const medium = (a.utm_medium ?? "").trim();
   const campaign = (a.utm_campaign ?? "").trim();
-  const paidMedium = PAID_MEDIUMS.test(medium);
+  const paidMedium = PAID_MEDIUMS.test(medium) || META_PLACEMENT.test(medium);
   const result = (sourceOfContact: string, nameOfSource: string): LeadSource => ({
     sourceOfContact,
     nameOfSource,
@@ -100,6 +107,7 @@ export function classifyLeadSource(a: Attribution, ownHost = "swiftrooms.ae"): L
     if (/^e-?mail|newsletter$/i.test(medium) || /mailchimp|newsletter/i.test(src)) {
       return result("Email", title(src));
     }
+    if (AI_SOURCES.test(src)) return result("Website", AI_SEARCH);
     if (social) return result("Social Media", social);
     if (/google|bing/i.test(src) && /organic/i.test(medium)) return result("Website", "SEO (Organic Search)");
     return result("Website", `Referral: ${src}`);
@@ -112,7 +120,8 @@ export function classifyLeadSource(a: Attribution, ownHost = "swiftrooms.ae"): L
   // 4. Referrer.
   const host = hostOf(a.referrer);
   if (!host || host === ownHost || host.endsWith(`.${ownHost}`)) return result("Website", "Direct");
-  if (AI_ASSISTANTS.test(host)) return result("Website", "AI Search (ChatGPT, Gemini etc.)");
+  if (AI_ASSISTANTS.test(host)) return result("Website", AI_SEARCH);
+  if (WEBMAIL.test(host)) return result("Email", "Email Link");
   if (SEARCH_ENGINES.test(`${host}.`) || SEARCH_ENGINES.test(host)) return result("Website", "SEO (Organic Search)");
   const social = socialName(host);
   if (social) return result("Social Media", social);
